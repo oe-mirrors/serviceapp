@@ -2597,13 +2597,41 @@ void eServiceApp::loadCuesheet() {
 	m_event((iPlayableService*)this, evCuesheetChanged);
 }
 
+/* the switches of enigma2 for the cut files, as servicemp3 uses them; they do
+ * not count for .ts files */
+static bool useCuesheet(const std::string& path) {
+	static const char* const audio[] = {".aac", ".ac3", ".alac", ".ape", ".cda", ".dts", ".flac", ".m2a", ".m4a", ".m4b",
+										".mka", ".mp2", ".mp3", ".ogg", ".opus", ".wav", ".wave", ".wma"};
+	const char* ext = strrchr(path.c_str(), '.');
+	if (ext && !strcasecmp(ext, ".ts"))
+		return true;
+	for (size_t i = 0; ext && i < sizeof(audio) / sizeof(audio[0]); ++i) {
+		if (!strcasecmp(ext, audio[i]))
+			return eSimpleConfig::getBool("config.usage.useAudioCuesheet", true);
+	}
+	return eSimpleConfig::getBool("config.usage.useVideoCuesheet", true);
+}
+
 void eServiceApp::saveCuesheet() {
 	std::string filename = m_ref.path;
 
 	if (::access(filename.c_str(), R_OK) < 0)
 		return;
 
+	/* the preview of the movie list ("do not remember"): the file stays as it is */
+	bool preview = (m_cutlist_enabled & 2) != 0;
+	if (preview && !m_cuesheet_changed)
+		return;
+
+	bool use_cuesheet = useCuesheet(filename);
 	filename.append(".cuts");
+	if (!use_cuesheet) {
+		if (::access(filename.c_str(), F_OK) == 0) {
+			remove(filename.c_str());
+			eDebug("eServiceApp::saveCuesheet - cut files are switched off, cuts file has been removed");
+		}
+		return;
+	}
 
 	/* the latest values, the GUI may have stopped asking for them */
 	pts_t tmp;
@@ -2616,7 +2644,7 @@ void eServiceApp::saveCuesheet() {
 	bool near_end = m_media_length > 0 && position >= m_media_length - RESUME_END_MARGIN;
 	/* the player never started, or the user left within the first 10 s:
 	 * the old resume point stays (it was erased and not written again) */
-	bool keep_last = (m_cutlist_enabled & 2) == 0 && (!started || position <= 900000) && !near_end;
+	bool keep_last = preview || ((!started || position <= 900000) && !near_end);
 
 	if (!keep_last) {
 		/* save old CUT_TYPE_LAST as CUT_TYPE_SAVEDLAST before replacing it */
@@ -2633,8 +2661,10 @@ void eServiceApp::saveCuesheet() {
 		if (old_last > 0)
 			m_cue_entries.insert(cueEntry(old_last, 4));
 
-		/* no resume position near the end: the next start begins from 0 */
-		if ((m_cutlist_enabled & 2) == 0 && position > 900000 && !near_end) {
+		/* also near the end: the movie lists take a film as watched from it, as
+		 * with servicemp3. loadCuesheet() ignores it there, so the next start
+		 * begins from 0 */
+		if (position > 900000) {
 			m_cue_entries.insert(cueEntry(position, 3));
 			eDebug("eServiceApp::saveCuesheet - last play position saved: %lld", (long long)position);
 		}

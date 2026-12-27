@@ -256,6 +256,9 @@ the player reports it, and a last position within 10 s of the end starts the
 file from the beginning. Chapters of the file (Matroska, MP4/M4B, Ogg) are shown
 as marks but never written to the `.cuts` file, so marks of the user stay apart.
 
+The enigma2 settings "Enable cut file support for non *.ts files" and "Enable
+cut file support for audio files, e.g. mp3" switch the `.cuts` files off.
+
 ## 📼 Recording
 
 enigma2 records only its own reference types. ServiceApp lets 5001/5002 streams
@@ -341,6 +344,12 @@ look through it before you post it.
 ## 📝 Changelog
 
 The full list of commits of a version is in its [GitHub release](https://github.com/oe-mirrors/serviceapp/releases).
+
+### 0.7.2
+
+- a local film played to its end is marked as watched again in the movie lists: the last position is also saved in the last 10 seconds, the next start still begins from the beginning
+- the cut file settings of enigma2 for audio files and for videos count for ServiceApp too: switched off, no `.cuts` file is written and an old one is removed when the playback stops, as with servicemp3
+- the preview in the movie list no longer deletes the remembered position of a film
 
 ### 0.7.1
 
